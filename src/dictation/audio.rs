@@ -1283,6 +1283,8 @@ impl Owner {
     }
 
     fn reconcile_input(&mut self) {
+        self.input
+            .request_airpods_stereo(crate::labs::airpods_stereo(), self.input_idle());
         // Labs › Voice isolation: a change applies to dictation's microphone
         // at the next idle moment, never to a capture in progress.
         self.input

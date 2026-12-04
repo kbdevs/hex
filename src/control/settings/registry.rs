@@ -665,6 +665,11 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: dictation's microphone opens through Apple's voice processing, so Control Center's Mic Mode can offer Voice Isolation and background noise is reduced; meetings, captures, and the level meter stay on normal capture (macOS)",
     ),
     key(
+        "labs.airpods_stereo",
+        Kind::Bool,
+        "Labs: supported AirPods keep stereo playback while their microphone is used for dictation (macOS)",
+    ),
+    key(
         "labs.screenshots",
         Kind::Bool,
         "Labs: screenshots.hotkey (command+shift+4) drags out an area or, after space, picks a window; the PNG is copied and saved to screenshots.folder (macOS)",

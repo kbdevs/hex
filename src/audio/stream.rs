@@ -45,6 +45,8 @@ pub(super) enum StreamError {
 pub struct AudioInput {
     // Tests can deliver PCM through channels without opening a native microphone.
     pub(super) _stream: Option<input_format::InputStream>,
+    #[cfg(target_os = "macos")]
+    pub(super) stereo_profile: Option<super::airpods_stereo::StereoProfile>,
     pub(super) chunks: Receiver<(Vec<f32>, CaptureInstant)>,
     pub sample_rate: u32,
     pub device_name: String,
@@ -162,6 +164,8 @@ impl AudioInput {
         (
             Self {
                 _stream: None,
+                #[cfg(target_os = "macos")]
+                stereo_profile: None,
                 chunks,
                 stream_errors,
                 sample_rate: 48_000,
@@ -317,6 +321,8 @@ impl AudioInput {
 
         Ok(Self {
             _stream: Some(started.stream),
+            #[cfg(target_os = "macos")]
+            stereo_profile: None,
             chunks: started.chunks,
             sample_rate: started.sample_rate,
             device_name,
@@ -417,6 +423,10 @@ impl AudioInput {
                 device = %self.device_name,
                 sample_rate = self.sample_rate,
                 voice_processing = self.voice_path.active(),
+                airpods_stereo = self.stereo_profile.is_some(),
+                airpods_first_buffer_ms = self.stereo_profile.as_ref().map(|profile| {
+                    profile.requested_at.elapsed().as_millis() as u64
+                }),
                 frames,
                 period_us = duration_for_frames(frames, self.sample_rate).as_micros() as u64,
                 "microphone stream opened"

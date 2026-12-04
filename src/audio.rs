@@ -3,6 +3,8 @@
 //! devices changed.
 
 #[cfg(target_os = "macos")]
+mod airpods_stereo;
+#[cfg(target_os = "macos")]
 pub(crate) mod browser_media;
 mod call_input;
 #[cfg(target_os = "windows")]

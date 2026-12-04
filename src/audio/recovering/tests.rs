@@ -181,6 +181,30 @@ fn a_voice_isolation_change_reopens_only_while_capture_is_idle() {
     assert_eq!(input.input.as_ref().unwrap().voice_path, VoicePath::Raw);
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn airpods_stereo_changes_only_between_captures() {
+    let mut input =
+        RecoveringAudioInput::with_opener_for_test(None, test_route_generation, |request| {
+            assert!(request.airpods_stereo);
+            assert!(request.keep.is_none());
+            Ok(Opened::Input(Box::new(named_input("AirPods"))))
+        });
+    input.airpods_stereo = false;
+    input.finish_initial_open(Ok(named_input("Mac microphone")), Instant::now());
+
+    input.request_airpods_stereo(true, false);
+    assert!(!input.airpods_stereo);
+    assert_eq!(input.device_name(), "Mac microphone");
+
+    input.request_airpods_stereo(true, true);
+    assert!(matches!(
+        settle(&mut input, true),
+        RecoveringAudioInputEvent::Reopened
+    ));
+    assert_eq!(input.device_name(), "AirPods");
+}
+
 #[test]
 fn a_failed_voice_processing_open_stays_raw_until_the_lab_is_toggled() {
     let opens = Arc::new(Mutex::new(Vec::new()));

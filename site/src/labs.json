@@ -1046,6 +1046,17 @@
       ],
       "summary": "Read who is speaking from Slack huddles to name remote speakers in meeting transcripts",
       "title": "Speaker names"
+    },
+    {
+      "added": "2026-12-03",
+      "group": "dictation",
+      "groupTitle": "Dictation",
+      "id": "airpods-stereo",
+      "oses": [
+        "macos"
+      ],
+      "summary": "Keep stereo playback on supported AirPods while using their microphone for dictation",
+      "title": "AirPods stereo"
     }
   ]
 }

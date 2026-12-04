@@ -192,6 +192,8 @@ pub struct RecoveringAudioInput {
     device_override: Option<String>,
     selected_device: Option<String>,
     voice_isolation: VoiceIsolation,
+    #[cfg(target_os = "macos")]
+    airpods_stereo: bool,
     /// The resolved microphone last installed, kept while the stream is
     /// closed so a reopen on another device can be told apart.
     resolved_device: Option<(String, Option<String>)>,
@@ -241,6 +243,8 @@ impl RecoveringAudioInput {
             renegotiate_rate: false,
             voice_processing: input.voice_isolation.enabled(),
             voice_processing_fallback: false,
+            #[cfg(target_os = "macos")]
+            airpods_stereo: input.airpods_stereo,
         })
         .and_then(|opened| match opened {
             Opened::Input(input) => Ok(*input),
@@ -278,6 +282,8 @@ impl RecoveringAudioInput {
             device_override: device_override.map(str::to_owned),
             selected_device: selected_device.map(str::to_owned),
             voice_isolation: VoiceIsolation::from_enabled(crate::labs::voice_isolation()),
+            #[cfg(target_os = "macos")]
+            airpods_stereo: crate::labs::airpods_stereo(),
             resolved_device: None,
             active_revision: selection_revision,
             recovery: MicrophoneRecovery::default(),
@@ -358,6 +364,16 @@ impl RecoveringAudioInput {
         self.recovery.request_stream_recovery(Instant::now());
     }
 
+    #[cfg(target_os = "macos")]
+    pub fn request_airpods_stereo(&mut self, enabled: bool, capture_idle: bool) {
+        if capture_idle && self.replacement.is_none() && self.airpods_stereo != enabled {
+            self.airpods_stereo = enabled;
+            if self.input.is_some() {
+                self.request_recovery();
+            }
+        }
+    }
+
     /// Labs › Voice isolation: while `enabled`, the next open goes through
     /// Apple's voice processing, and a stream of the other kind is replaced
     /// once `capture_idle`. A capture in progress keeps its stream. Toggling
@@ -378,6 +394,10 @@ impl RecoveringAudioInput {
 
     /// Whether `input` already runs on the path Hex wants now.
     fn open_input_matches(&self, input: &AudioInput) -> bool {
+        #[cfg(target_os = "macos")]
+        if input.stereo_profile.is_some() {
+            return self.airpods_stereo;
+        }
         input.voice_path == self.voice_isolation.wanted_path()
     }
 
@@ -724,6 +744,8 @@ impl RecoveringAudioInput {
             renegotiate_rate,
             voice_processing: self.voice_isolation.enabled(),
             voice_processing_fallback: self.voice_isolation.is_fallback() || renegotiate_rate,
+            #[cfg(target_os = "macos")]
+            airpods_stereo: self.airpods_stereo,
         };
         self.route_generation = (self.route_generation_source)();
         let opener = self.opener.clone();

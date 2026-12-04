@@ -174,6 +174,8 @@ fn a_meeting_keeps_the_bluetooth_default_a_call_uses() {
         renegotiate_rate: false,
         voice_processing: false,
         voice_processing_fallback: false,
+        #[cfg(target_os = "macos")]
+        airpods_stereo: false,
     };
     let target = |request: OpenRequest| {
         resolve_input(
@@ -189,6 +191,55 @@ fn a_meeting_keeps_the_bluetooth_default_a_call_uses() {
     // Dictation passes over the headset; a meeting records it.
     assert_eq!(target(request(true)), Ok(InputTarget::StandIn(1)));
     assert_eq!(target(request(false)), Ok(InputTarget::SystemDefault));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_rate_recovery_opens_the_airpods_stereo_route() {
+    use InputTarget::{StandIn, SystemDefault};
+    use Transport::{Bluetooth, BuiltIn};
+
+    let names = listed(&["AirPods Pro", "MacBook Pro Microphone"]);
+    let route = Route {
+        avoid_bluetooth: true,
+        ..OPEN
+    };
+    let mut request = OpenRequest {
+        device_override: None,
+        selected_device: None,
+        fallback: SelectedFallback::Immediate,
+        keep: None,
+        avoids_bluetooth: true,
+        call_input: None,
+        renegotiate_rate: true,
+        voice_processing: false,
+        voice_processing_fallback: false,
+        airpods_stereo: true,
+    };
+    let open = |request: &OpenRequest| {
+        open_routed_input(
+            request,
+            request.route(route),
+            None,
+            |selected, route| {
+                resolve_input(
+                    None,
+                    selected,
+                    &names,
+                    Some("AirPods Pro"),
+                    |index| [Bluetooth, BuiltIn][index],
+                    route,
+                )
+                .map_err(|error| eyre!(error))
+            },
+            |target| target == SystemDefault,
+            |plan, stereo, renegotiate_rate| Ok((plan.target, stereo, renegotiate_rate)),
+        )
+        .unwrap()
+    };
+    assert_eq!(open(&request), (SystemDefault, true, true));
+    request.airpods_stereo = false;
+    assert_eq!(open(&request), (StandIn(1), false, true));
 }
 
 #[test]

@@ -935,6 +935,7 @@ fn rows(ui: &Ui) -> Vec<Row> {
     // Control Center's Mic Mode can offer Voice Isolation.
     if caps.os == super::platform::Os::Macos {
         rows.push(row(Feature::VoiceIsolation, Some(&MIC)));
+        rows.push(row(Feature::AirPodsStereo, Some(&MIC)));
     }
     let ultra_locked = Feature::ParakeetUltra.managed().is_none()
         && Feature::ParakeetUltra.off_refusal(&ui.settings).is_some();
@@ -1143,6 +1144,7 @@ fn row_key(lab: Lab) -> &'static str {
         Feature::MeetingAudioSource => "lab-meeting-audio-source",
         Feature::MiddleMouseDictation => "lab-middle-mouse-dictation",
         Feature::MeetingSpeakerNames => "lab-meeting-speaker-names",
+        Feature::AirPodsStereo => "lab-airpods-stereo",
     }
 }
 

@@ -238,6 +238,7 @@ define_features! {
     ConfirmLongCancels => labs(confirm_long_cancels), "confirm-long-cancels", Dictation, Everyone, EVERY, 20261125;
     MiddleMouseDictation => labs(middle_mouse_dictation), "middle-mouse-dictation", Shortcuts, Everyone, MACOS, 20261125;
     MeetingSpeakerNames => labs(meeting_speaker_names), "speaker-names", Meetings, Everyone, MACOS, 20261127;
+    AirPodsStereo => labs(airpods_stereo), "airpods-stereo", Dictation, Everyone, MACOS, 20261203;
 }
 
 impl Feature {

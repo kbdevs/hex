@@ -138,7 +138,7 @@ impl TrackLevel {
         let Some(loud) = self.loud_dbfs() else {
             return 1.0;
         };
-        if loud >= NORMAL_DBFS || loud < FLOOR_DBFS {
+        if !(FLOOR_DBFS..NORMAL_DBFS).contains(&loud) {
             return 1.0;
         }
         let db = (TARGET_DBFS - loud).min(MAX_GAIN_DB);
