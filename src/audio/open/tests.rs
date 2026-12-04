@@ -195,7 +195,15 @@ fn a_meeting_keeps_the_bluetooth_default_a_call_uses() {
 
 #[cfg(target_os = "macos")]
 #[test]
-fn airpods_stereo_is_requested_during_rate_recovery() {
+fn a_rate_recovery_opens_the_airpods_stereo_route() {
+    use InputTarget::{StandIn, SystemDefault};
+    use Transport::{Bluetooth, BuiltIn};
+
+    let names = listed(&["AirPods Pro", "MacBook Pro Microphone"]);
+    let route = Route {
+        avoid_bluetooth: true,
+        ..OPEN
+    };
     let mut request = OpenRequest {
         device_override: None,
         selected_device: None,
@@ -208,13 +216,30 @@ fn airpods_stereo_is_requested_during_rate_recovery() {
         voice_processing_fallback: false,
         airpods_stereo: true,
     };
-    let route = Route {
-        avoid_bluetooth: true,
-        ..CLOSED
+    let open = |request: &OpenRequest| {
+        open_routed_input(
+            request,
+            request.route(route),
+            None,
+            |selected, route| {
+                resolve_input(
+                    None,
+                    selected,
+                    &names,
+                    Some("AirPods Pro"),
+                    |index| [Bluetooth, BuiltIn][index],
+                    route,
+                )
+                .map_err(|error| eyre!(error))
+            },
+            |target| target == SystemDefault,
+            |plan, stereo, renegotiate_rate| Ok((plan.target, stereo, renegotiate_rate)),
+        )
+        .unwrap()
     };
-    assert_eq!(request.stereo_route(route), Some(CLOSED));
+    assert_eq!(open(&request), (SystemDefault, true, true));
     request.airpods_stereo = false;
-    assert_eq!(request.stereo_route(route), None);
+    assert_eq!(open(&request), (StandIn(1), false, true));
 }
 
 #[test]

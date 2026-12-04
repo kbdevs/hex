@@ -53,15 +53,6 @@ impl OpenRequest {
             ..current
         }
     }
-
-    #[cfg(target_os = "macos")]
-    fn stereo_route(&self, route: Route) -> Option<Route> {
-        // Stereo capture uses the raw stream, which can renegotiate its rate.
-        self.airpods_stereo.then_some(Route {
-            avoid_bluetooth: false,
-            ..route
-        })
-    }
 }
 
 /// An on-demand open retries the selected microphone briefly before falling
@@ -307,7 +298,7 @@ pub(super) fn open_configured_input(request: &OpenRequest) -> Result<Opened> {
     };
     // Keeping the open device returns before logging, so a periodic look
     // for a missing microphone logs only when the input changes.
-    let open = |plan: InputPlan, stereo: bool| -> Result<Opened> {
+    let open = |plan: InputPlan, stereo: bool, renegotiate_rate: bool| -> Result<Opened> {
         let (device, name, follows_default) = match plan.target {
             InputTarget::Named(index) | InputTarget::StandIn(index) => {
                 (devices[index].clone(), names[index].clone(), false)
@@ -364,7 +355,7 @@ pub(super) fn open_configured_input(request: &OpenRequest) -> Result<Opened> {
             device,
             name,
             on_default_handle,
-            request.renegotiate_rate,
+            renegotiate_rate,
             request.voice_processing && !stereo,
             request.voice_processing_fallback,
         )?;
@@ -381,10 +372,41 @@ pub(super) fn open_configured_input(request: &OpenRequest) -> Result<Opened> {
         }
         Ok(Opened::Input(Box::new(input)))
     };
+    let call_input = request
+        .call_input
+        .as_deref()
+        .and_then(|uid| call_input::listed_at(uid, &devices, &names));
+    #[cfg(target_os = "macos")]
+    let is_bluetooth = |target| match target {
+        InputTarget::Named(index) | InputTarget::StandIn(index) => {
+            transports[index] == Transport::Bluetooth
+        }
+        InputTarget::SystemDefault => default
+            .as_ref()
+            .is_some_and(|device| transport(device) == Transport::Bluetooth),
+    };
+    open_routed_input(
+        request,
+        route,
+        call_input,
+        resolve,
+        #[cfg(target_os = "macos")]
+        is_bluetooth,
+        open,
+    )
+}
+
+fn open_routed_input<T>(
+    request: &OpenRequest,
+    route: Route,
+    call_input: Option<usize>,
+    resolve: impl Fn(Option<&str>, Route) -> Result<InputPlan>,
+    #[cfg(target_os = "macos")] is_bluetooth: impl Fn(InputTarget) -> bool,
+    open: impl Fn(InputPlan, bool, bool) -> Result<T>,
+) -> Result<T> {
+    let open = |plan, stereo| open(plan, stereo, request.renegotiate_rate);
     let open_normal = |plan| open(plan, false);
-    if let Some(index) =
-        (request.call_input.as_deref()).and_then(|uid| call_input::listed_at(uid, &devices, &names))
-    {
+    if let Some(index) = call_input {
         let target = InputTarget::Named(index);
         match open_normal(InputPlan {
             target,
@@ -395,25 +417,23 @@ pub(super) fn open_configured_input(request: &OpenRequest) -> Result<Opened> {
         }
     }
     let selected = request.selected_device.as_deref();
+    // Stereo uses raw capture, so its recovery open can renegotiate the rate.
     #[cfg(target_os = "macos")]
-    if let Some(stereo_route) = request.stereo_route(route)
-        && let Ok(plan) = resolve(selected, stereo_route)
+    if request.airpods_stereo
+        && let Ok(plan) = resolve(
+            selected,
+            Route {
+                avoid_bluetooth: false,
+                ..route
+            },
+        )
+        && is_bluetooth(plan.target)
     {
-        let is_headset = match plan.target {
-            InputTarget::Named(index) | InputTarget::StandIn(index) => {
-                transports[index] == Transport::Bluetooth
-            }
-            InputTarget::SystemDefault => default
-                .as_ref()
-                .is_some_and(|device| transport(device) == Transport::Bluetooth),
-        };
         // Only a successful stereo open overrides Bluetooth avoidance. A
         // refused profile or stream goes through the normal routing rules.
-        if is_headset {
-            match open(plan, true) {
-                Ok(opened) => return Ok(opened),
-                Err(error) => tracing::debug!(%error, "using the normal microphone route"),
-            }
+        match open(plan, true) {
+            Ok(opened) => return Ok(opened),
+            Err(error) => tracing::debug!(%error, "using the normal microphone route"),
         }
     }
     let plan = resolve(selected, route)?;
