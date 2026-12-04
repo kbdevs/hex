@@ -1176,11 +1176,20 @@ Hex requests the stereo headset format before it opens the AirPods
 microphone. It uses normal input routing if the paired output does not
 support stereo headset mode or the request fails. You can keep the
 microphone ready for a faster start or release it between dictations in
-General. Hex releases its format request with the stream.
+General. Hex requests stereo mode for a silence-recovery reopen as well.
+It releases its format request with the stream.
 
 AirPods stereo takes priority over Voice isolation for the AirPods
 microphone. The While dictating setting still controls whether Hex lowers,
 mutes, or pauses playback.
+
+Automated checks cover pairing the microphone with its own output, applying
+the setting between captures, and requesting stereo during sample-rate
+recovery. The hardware check covers one cold start with AirPods Pro 3 on
+macOS. It measured the time from the stereo request to the first buffer,
+confirmed 48 kHz stereo output, and checked that cancelling restored the
+automatic format and the original volume. See [profile tests](../../src/audio/airpods_stereo.rs),
+[capture recovery tests](../../src/audio/recovering/tests.rs), and [routing tests](../../src/audio/open/tests.rs).
 
 ### Voice Isolation (Labs, macOS)
 

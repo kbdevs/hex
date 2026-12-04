@@ -193,6 +193,30 @@ fn a_meeting_keeps_the_bluetooth_default_a_call_uses() {
     assert_eq!(target(request(false)), Ok(InputTarget::SystemDefault));
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn airpods_stereo_is_requested_during_rate_recovery() {
+    let mut request = OpenRequest {
+        device_override: None,
+        selected_device: None,
+        fallback: SelectedFallback::Immediate,
+        keep: None,
+        avoids_bluetooth: true,
+        call_input: None,
+        renegotiate_rate: true,
+        voice_processing: false,
+        voice_processing_fallback: false,
+        airpods_stereo: true,
+    };
+    let route = Route {
+        avoid_bluetooth: true,
+        ..CLOSED
+    };
+    assert_eq!(request.stereo_route(route), Some(CLOSED));
+    request.airpods_stereo = false;
+    assert_eq!(request.stereo_route(route), None);
+}
+
 #[test]
 fn a_bluetooth_default_is_kept_when_nothing_else_is_usable() {
     use InputTarget::SystemDefault;

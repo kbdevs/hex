@@ -53,6 +53,15 @@ impl OpenRequest {
             ..current
         }
     }
+
+    #[cfg(target_os = "macos")]
+    fn stereo_route(&self, route: Route) -> Option<Route> {
+        // Stereo capture uses the raw stream, which can renegotiate its rate.
+        self.airpods_stereo.then_some(Route {
+            avoid_bluetooth: false,
+            ..route
+        })
+    }
 }
 
 /// An on-demand open retries the selected microphone briefly before falling
@@ -387,15 +396,8 @@ pub(super) fn open_configured_input(request: &OpenRequest) -> Result<Opened> {
     }
     let selected = request.selected_device.as_deref();
     #[cfg(target_os = "macos")]
-    if request.airpods_stereo
-        && !request.renegotiate_rate
-        && let Ok(plan) = resolve(
-            selected,
-            Route {
-                avoid_bluetooth: false,
-                ..route
-            },
-        )
+    if let Some(stereo_route) = request.stereo_route(route)
+        && let Ok(plan) = resolve(selected, stereo_route)
     {
         let is_headset = match plan.target {
             InputTarget::Named(index) | InputTarget::StandIn(index) => {
