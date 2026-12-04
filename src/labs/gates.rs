@@ -356,6 +356,13 @@ pub fn voice_isolation() -> bool {
     feature_on(Feature::VoiceIsolation)
 }
 
+/// Supported AirPods keep stereo playback while their microphone is used for
+/// dictation (macOS; read when opening dictation audio).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn airpods_stereo() -> bool {
+    feature_on(Feature::AirPodsStereo)
+}
+
 /// A paste on a Wayland desktop without data-control (GNOME) snapshots and
 /// restores the clipboard through an already running XWayland (Linux; read
 /// as each paste starts).

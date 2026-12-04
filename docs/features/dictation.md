@@ -1165,6 +1165,23 @@ Whole-clip run starts -> labs::skip_pauses()        // dictate.skip-pauses
 
 Details and checks in [labs.md](labs.md).
 
+### AirPods Stereo (Labs, macOS)
+
+Labs › AirPods stereo lets Hex use the microphone on supported AirPods while
+keeping stereo playback. It is off by default. Hex can use a compatible
+AirPods system default even when General › Use the Mac's microphone instead
+of Bluetooth is on. An explicit microphone selection still takes priority.
+
+Hex requests the stereo headset format before it opens the AirPods
+microphone. It uses normal input routing if the paired output does not
+support stereo headset mode or the request fails. You can keep the
+microphone ready for a faster start or release it between dictations in
+General. Hex releases its format request with the stream.
+
+AirPods stereo takes priority over Voice isolation for the AirPods
+microphone. The While dictating setting still controls whether Hex lowers,
+mutes, or pauses playback.
+
 ### Voice Isolation (Labs, macOS)
 
 With Labs › Voice isolation on (`labs.voice_isolation`, off by default),

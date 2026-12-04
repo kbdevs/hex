@@ -104,6 +104,7 @@ impl Feature {
             Self::MeetingAudioSource => "Choose meeting audio",
             Self::MiddleMouseDictation => "Middle mouse dictation",
             Self::MeetingSpeakerNames => "Speaker names",
+            Self::AirPodsStereo => "AirPods stereo",
         }
     }
 
@@ -386,6 +387,9 @@ impl Feature {
             }
             Self::MeetingSpeakerNames => {
                 "Read who is speaking from Slack huddles to name remote speakers in meeting transcripts"
+            }
+            Self::AirPodsStereo => {
+                "Keep stereo playback on supported AirPods while using their microphone for dictation"
             }
         }
     }

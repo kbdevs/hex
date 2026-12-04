@@ -41,6 +41,8 @@ pub(super) struct OpenRequest {
     /// A remembered voice-processing failure for this microphone: open the
     /// raw stream even though the lab is on (Labs › Voice isolation).
     pub(super) voice_processing_fallback: bool,
+    #[cfg(target_os = "macos")]
+    pub(super) airpods_stereo: bool,
 }
 
 impl OpenRequest {
@@ -283,7 +285,7 @@ pub(super) fn open_configured_input(request: &OpenRequest) -> Result<Opened> {
     let (default, default_name) = default_input_of(&host).unzip();
     let transports = devices.iter().map(transport).collect::<Vec<_>>();
     let route = request.route(current_route());
-    let resolve = |selected: Option<&str>| {
+    let resolve = |selected: Option<&str>, route: Route| {
         resolve_input(
             request.device_override.as_deref(),
             selected,
@@ -296,7 +298,7 @@ pub(super) fn open_configured_input(request: &OpenRequest) -> Result<Opened> {
     };
     // Keeping the open device returns before logging, so a periodic look
     // for a missing microphone logs only when the input changes.
-    let open = |plan: InputPlan| -> Result<Opened> {
+    let open = |plan: InputPlan, stereo: bool| -> Result<Opened> {
         let (device, name, follows_default) = match plan.target {
             InputTarget::Named(index) | InputTarget::StandIn(index) => {
                 (devices[index].clone(), names[index].clone(), false)
@@ -312,6 +314,15 @@ pub(super) fn open_configured_input(request: &OpenRequest) -> Result<Opened> {
                 selection: plan.selection,
             });
         }
+        #[cfg(target_os = "macos")]
+        let stereo_profile = if stereo {
+            Some(
+                super::airpods_stereo::StereoProfile::start(&device)
+                    .ok_or_else(|| eyre!("stereo headset capture is unavailable"))?,
+            )
+        } else {
+            None
+        };
         if let InputTarget::StandIn(_) = plan.target {
             tracing::warn!(
                 default = default_name.as_deref().unwrap_or("none"),
@@ -345,9 +356,13 @@ pub(super) fn open_configured_input(request: &OpenRequest) -> Result<Opened> {
             name,
             on_default_handle,
             request.renegotiate_rate,
-            request.voice_processing,
+            request.voice_processing && !stereo,
             request.voice_processing_fallback,
         )?;
+        #[cfg(target_os = "macos")]
+        {
+            input.stereo_profile = stereo_profile;
+        }
         input.selection = plan.selection;
         // The ALSA default cannot name another PipeWire source, so Linux
         // moves the opened stream off a Bluetooth default instead.
@@ -357,11 +372,12 @@ pub(super) fn open_configured_input(request: &OpenRequest) -> Result<Opened> {
         }
         Ok(Opened::Input(Box::new(input)))
     };
+    let open_normal = |plan| open(plan, false);
     if let Some(index) =
         (request.call_input.as_deref()).and_then(|uid| call_input::listed_at(uid, &devices, &names))
     {
         let target = InputTarget::Named(index);
-        match open(InputPlan {
+        match open_normal(InputPlan {
             target,
             selection: Selection::InUse,
         }) {
@@ -369,7 +385,36 @@ pub(super) fn open_configured_input(request: &OpenRequest) -> Result<Opened> {
             Err(error) => tracing::warn!(%error, "the input the call uses would not open"),
         }
     }
-    let plan = resolve(request.selected_device.as_deref())?;
+    let selected = request.selected_device.as_deref();
+    #[cfg(target_os = "macos")]
+    if request.airpods_stereo
+        && !request.renegotiate_rate
+        && let Ok(plan) = resolve(
+            selected,
+            Route {
+                avoid_bluetooth: false,
+                ..route
+            },
+        )
+    {
+        let is_headset = match plan.target {
+            InputTarget::Named(index) | InputTarget::StandIn(index) => {
+                transports[index] == Transport::Bluetooth
+            }
+            InputTarget::SystemDefault => default
+                .as_ref()
+                .is_some_and(|device| transport(device) == Transport::Bluetooth),
+        };
+        // Only a successful stereo open overrides Bluetooth avoidance. A
+        // refused profile or stream goes through the normal routing rules.
+        if is_headset {
+            match open(plan, true) {
+                Ok(opened) => return Ok(opened),
+                Err(error) => tracing::debug!(%error, "using the normal microphone route"),
+            }
+        }
+    }
+    let plan = resolve(selected, route)?;
     if request.fallback == SelectedFallback::Never && !matches!(plan.target, InputTarget::Named(_))
     {
         return Err(eyre!("the microphone isn't connected"));
@@ -379,16 +424,16 @@ pub(super) fn open_configured_input(request: &OpenRequest) -> Result<Opened> {
         plan.target,
         request.device_override.as_deref(),
     ) else {
-        return open(plan);
+        return open_normal(plan);
     };
     open_selected(
         selected,
         request.fallback,
-        || open(plan),
+        || open_normal(plan),
         || {
-            let mut fallback = resolve(None)?;
+            let mut fallback = resolve(None, route)?;
             fallback.selection = Selection::Unopenable;
-            open(fallback)
+            open_normal(fallback)
         },
         std::thread::sleep,
     )
@@ -408,6 +453,7 @@ pub fn open_named_input(device: &str) -> Result<AudioInput> {
         renegotiate_rate: false,
         voice_processing: false,
         voice_processing_fallback: false,
+        airpods_stereo: false,
     })?;
     match opened {
         Opened::Input(input) if input.device_name == device => Ok(*input),
@@ -434,6 +480,7 @@ pub fn open_dictation_input(selected_device: Option<&str>) -> Result<AudioInput>
         renegotiate_rate: false,
         voice_processing: false,
         voice_processing_fallback: false,
+        airpods_stereo: false,
     })? {
         Opened::Input(input) => Ok(*input),
         Opened::Unchanged { .. } => Err(eyre!("nothing was open to keep")),
@@ -461,6 +508,8 @@ pub fn open_meeting_input(
         renegotiate_rate,
         voice_processing: false,
         voice_processing_fallback: false,
+        #[cfg(target_os = "macos")]
+        airpods_stereo: false,
     })
 }
 

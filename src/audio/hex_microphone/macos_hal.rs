@@ -95,7 +95,7 @@ unsafe extern "C" {
     fn AudioDeviceStop(in_device: AudioObjectID, in_proc_id: AudioDeviceIOProcID) -> OSStatus;
 }
 
-pub(super) fn translate_uid_to_device(uid: &str) -> Option<AudioObjectID> {
+pub(in crate::audio) fn translate_uid_to_device(uid: &str) -> Option<AudioObjectID> {
     let cf_uid = CFString::from_str(uid);
     let raw_cf = CFRetained::as_ptr(&cf_uid).as_ptr().cast::<c_void>();
     let address = AudioObjectPropertyAddress {

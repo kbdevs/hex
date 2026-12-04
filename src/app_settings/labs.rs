@@ -250,6 +250,9 @@ pub struct LabsSettings {
     /// Control Center's Mic Mode can offer Voice Isolation (macOS, Labs ›
     /// Voice isolation).
     pub voice_isolation: bool,
+    /// Supported AirPods keep stereo playback while their microphone is used
+    /// for dictation (macOS, Labs › AirPods stereo).
+    pub airpods_stereo: bool,
     /// The meeting capsules float on a running XWayland on Wayland desktops without layer-shell, such as GNOME (Linux, issue 1274).
     pub gnome_meeting_capsules: bool,
     /// Annotate's capsule and ink float on a running XWayland on Wayland desktops without layer-shell, such as GNOME (Linux).
@@ -577,6 +580,7 @@ impl Default for LabsSettings {
             hud_bottom_gap: HUD_BOTTOM_GAP_DEFAULT,
             indicator_follows_mouse: false,
             voice_isolation: false,
+            airpods_stereo: false,
             annotate_replay: false,
             opencode_in_wsl: false,
             yolo_mode: false,
