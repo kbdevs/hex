@@ -560,8 +560,8 @@ Microphone overload (Xrun) or refused real-time promotion -> counted; one warnin
       counts, the poll that drains the stream writes the count at most once per 10 s,
       and a stream closed with a count left over writes it as it closes
 gap in the microphone timeline (warm or cold)
-  ├── macOS: 50–250 ms -> filled with silence, capture continues // #619
-  │     └── over 250 ms -> fail as a capture discontinuity
+  ├── macOS: 50–500 ms -> filled with silence, capture continues // #619
+  │     └── over 500 ms -> fail as a capture discontinuity
   └── Linux: 50 ms–4 s -> filled with silence // timestamps are wall-clock derived
         └── over 4 s -> restart the capture; audio across it is never stitched
 ```
@@ -632,6 +632,16 @@ Not verified on the reporter's headset; the
 report that a Bluetooth device was used with `avoid_bluetooth_microphone` on
 was not reproduced (a saved Bluetooth microphone, or no other usable input,
 keeps it by design).
+
+**Changed in the fork (AirPods gap):** AirPods Pro 3 skipped 278 ms of audio
+during a held dictation, past the 250 ms limit, so the whole dictation failed
+with "Microphone audio was interrupted for 278 ms." macOS now pads gaps up to
+500 ms; longer gaps still fail the capture. Padding loses at most half a second
+of speech, while failing loses the whole dictation.
+Check: `a_bluetooth_gap_up_to_the_limit_is_padded_and_a_longer_one_fails`
+covers 278 ms, the 500 ms limit, and 501 ms.
+Not verified: a physical AirPods dictation with this change, or the gap lengths
+of other Bluetooth headsets.
 
 **Fixed after dev ([#1122](https://github.com/anomalyco/hex/issues/1122)):**
 after a WhatsApp desktop call ended, the warm built-in microphone stream kept
@@ -730,7 +740,7 @@ keeps what it already heard instead of dropping the whole dictation.
 
 ```ts
 shortcut held past the hold threshold, or a `hex dictation start` capture
-  -> stream fails or stalls                         // a gap over 250 ms still drops it
+  -> stream fails or stalls                         // a gap over 500 ms still drops it
   -> audio delivered up to the loss is kept        // pre-roll alone keeps nothing
   -> transcribed and processed like a dictation
      └── Dictate without processing -> copied as heard, raw history
@@ -751,7 +761,7 @@ Dictate without processing, which is copied as heard and recorded as raw
 history. The copy is forced for this job whether or not Labs › Copy dictation
 only is on. The shortcut machine is suspended, so the eventual key release does
 nothing, and the microphone reopens with the usual bounded recovery. A
-microphone gap over 250 ms still fails the capture as a discontinuity, and a
+microphone gap over 500 ms still fails the capture as a discontinuity, and a
 near-silent clip saves its diagnostics but keeps the previous failure.
 
 Checks in [dictation/audio.rs](../../src/dictation/audio.rs):

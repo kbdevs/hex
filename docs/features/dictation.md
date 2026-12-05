@@ -2054,7 +2054,7 @@ Model advertises streaming, GPU device             // dictate.streaming
        └── Model switched during the capture -> Stream closed -> Whole clip
   Short tap, chord discard -> Drop the stream
   Microphone stream failure -> Its audio so far becomes a copy-only dictation  // recovery.md#keep-an-interrupted-dictation
-    └── A timeline gap over 250 ms still drops the capture  // recovery.md#reopen-with-fresh-audio
+    └── A timeline gap over 500 ms still drops the capture  // recovery.md#reopen-with-fresh-audio
   Voice-delimited and programmatic captures (macOS) -> Whole clip after release
   Nothing is pasted or reaches the focused app until the final text exists
   Labs + labs.live_text -> After each feed the stream publishes its text   // dictate.live-text
