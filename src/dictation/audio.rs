@@ -2096,6 +2096,53 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_bluetooth_gap_up_to_the_limit_is_padded_and_a_longer_one_fails() {
+        // AirPods Pro 3 skipped 278 ms as their stream started, which used to
+        // fail the held capture.
+        let over = MAX_PADDED_GAP + Duration::from_millis(1);
+        for (gap, padded) in [
+            (Duration::from_millis(278), true),
+            (MAX_PADDED_GAP, true),
+            (over, false),
+        ] {
+            let (mut owner, input, _samples) = owner_for_test(true);
+            let released = intentional_capture(&mut owner, capture_time());
+            // The chunk after the gap is 480 frames, 10 ms at 48 kHz.
+            let resumed = released + gap + Duration::from_millis(10);
+            owner.handle_input(RecoveringAudioInputEvent::Chunk {
+                samples: vec![0.25; 480],
+                captured_through: resumed,
+            });
+            assert_eq!(input.is_recording(), padded, "{gap:?}");
+            if !padded {
+                assert!(
+                    matches!(
+                        input.try_recv_event(),
+                        Some(DictationAudioEvent::CaptureDiscontinuity {
+                            was_recording: true,
+                            gap_ms,
+                            ..
+                        }) if u128::from(gap_ms) == gap.as_millis()
+                    ),
+                    "{gap:?}"
+                );
+                continue;
+            }
+            assert!(input.try_recv_event().is_none(), "{gap:?}");
+            let Finish::Transcribe(clip) = finish_after(&mut owner, resumed, Duration::ZERO) else {
+                panic!("expected transcription after {gap:?}");
+            };
+            // 10 ms pre-roll, 400 ms of speech, the gap, 10 ms of speech.
+            let expected = 420 + gap.as_millis() as u64;
+            assert!(
+                clip.duration_ms().abs_diff(expected) <= 5,
+                "{gap:?}: {}",
+                clip.duration_ms()
+            );
+        }
+    }
+
+    #[test]
     fn a_press_inside_the_tail_starts_its_own_capture_after_the_old_one_finishes() {
         let (mut owner, input, samples) = owner_for_test(true);
         let released = intentional_capture(&mut owner, capture_time());
