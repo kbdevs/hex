@@ -633,11 +633,13 @@ report that a Bluetooth device was used with `avoid_bluetooth_microphone` on
 was not reproduced (a saved Bluetooth microphone, or no other usable input,
 keeps it by design).
 
-**Changed in the fork (AirPods gap):** AirPods Pro 3 skipped 278 ms of audio
-during a held dictation, past the 250 ms limit, so the whole dictation failed
-with "Microphone audio was interrupted for 278 ms." macOS now pads gaps up to
-500 ms; longer gaps still fail the capture. Padding loses at most half a second
-of speech, while failing loses the whole dictation.
+**Changed after dev (AirPods gap, [kbdevs/hex#10](https://github.com/kbdevs/hex/pull/10)):**
+AirPods Pro 3 skipped 278 ms of audio during a held dictation, past the 250 ms
+limit, so the whole dictation failed with "Microphone audio was interrupted for
+278 ms." macOS now pads each gap up to 500 ms; longer gaps still fail the
+capture. Each padded gap loses at most half a second of speech, while failing
+loses the whole dictation. Repeated gaps are each padded; there is no total
+padding budget.
 Check: `a_bluetooth_gap_up_to_the_limit_is_padded_and_a_longer_one_fails`
 covers 278 ms, the 500 ms limit, and 501 ms.
 Not verified: a physical AirPods dictation with this change, or the gap lengths

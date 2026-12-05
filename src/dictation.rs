@@ -156,8 +156,8 @@ pub(crate) const TAIL_DELIVERY_GRACE: Duration = Duration::from_millis(100);
 pub(crate) const CHUNK_GAP_TOLERANCE: Duration = Duration::from_millis(50);
 /// On macOS, gaps up to this long are filled with silence so the capture
 /// keeps going; longer ones fail it. A Bluetooth stream's startup hiccup was
-/// ~140 ms in #619, and AirPods Pro 3 skipped 278 ms. Padding loses at most
-/// half a second of speech, while failing loses the whole dictation.
+/// ~140 ms in #619, and AirPods Pro 3 skipped 278 ms. Each padded gap loses
+/// at most half a second of speech, while failing loses the whole dictation.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) const MAX_PADDED_GAP: Duration = Duration::from_millis(500);
 /// Speech frames in a row (20 ms each) that count as still talking: a key
